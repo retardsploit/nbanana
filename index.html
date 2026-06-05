@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LockdownSyndrome Kalshi NBA Bets Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+        .header { text-align: center; background: #1e2937; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        .score { font-size: 2.5em; font-weight: bold; }
+        .live { color: #22c55e; animation: pulse 2s infinite; }
+        .card { background: #1e2937; padding: 20px; margin: 15px 0; border-radius: 12px; }
+        .market { display: flex; justify-content: space-between; margin: 10px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #334155; }
+        .refresh { text-align: center; margin: 10px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔒 LockdownSyndrome Kalshi NBA Dashboard</h1>
+        <h2>NBA Finals Game 2: Knicks @ Spurs</h2>
+        <div id="game-score" class="score">Loading score...</div>
+        <div id="series-status"></div>
+        <div id="game-time" class="refresh"></div>
+    </div>
+
+    <div class="card">
+        <h3>Your Kalshi Profile</h3>
+        <p><a href="https://kalshi.com/ideas/profiles/lockdownsyndrome" target="_blank">View Profile</a> (Public ideas/activity)</p>
+        <div id="profile-activity">Loading recent activity...</div>
+    </div>
+
+    <div class="card">
+        <h3>Relevant Kalshi Markets (Live Prices)</h3>
+        <div id="kalshi-markets">Loading markets...</div>
+    </div>
+
+    <div class="card">
+        <h3>Your Parlays / Bets Overview</h3>
+        <p>Manually add your two Game 2 parlays below (or enhance with API key later).</p>
+        <textarea id="my-bets" rows="6" style="width:100%; background:#334155; color:white; padding:10px;">Parlay 1: [describe here]
+Parlay 2: [describe here]</textarea>
+    </div>
+
+    <div class="refresh">
+        <button onclick="refreshAll()">Refresh Data</button> (Auto-refreshes every 60s)
+    </div>
+
+    <script>
+        // NBA Game tracking (Game 2)
+        async function fetchNBA() {
+            try {
+                // Public NBA or proxy endpoint (you can swap with ESPN API if needed)
+                const res = await fetch('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard');
+                const data = await res.json();
+                const game = data.events.find(g => g.name.includes('Knicks') && g.name.includes('Spurs'));
+                
+                if (game) {
+                    const status = game.status.type.description;
+                    document.getElementById('game-score').innerHTML = `
+                        ${game.competitions[0].competitors[1].team.abbreviation} ${game.competitions[0].competitors[1].score} - 
+                        ${game.competitions[0].competitors[0].team.abbreviation} ${game.competitions[0].competitors[0].score}
+                        <span class="${status === 'Final' ? '' : 'live'}"> ${status}</span>
+                    `;
+                    document.getElementById('series-status').textContent = 'Series: Knicks lead 1-0';
+                    document.getElementById('game-time').textContent = game.status.type.shortDetail;
+                }
+            } catch(e) {
+                document.getElementById('game-score').textContent = 'Score unavailable (try refresh)';
+            }
+        }
+
+        // Kalshi public markets for NBA Finals
+        async function fetchKalshi() {
+            const container = document.getElementById('kalshi-markets');
+            container.innerHTML = '<p>Loading...</p>';
+            try {
+                // Example: Fetch NBA-related markets
+                const res = await fetch('https://external-api.kalshi.com/trade-api/v2/markets?limit=20&status=open&category=sports');
+                const data = await res.json();
+                
+                let html = '<table><tr><th>Market</th><th>Yes</th><th>No</th><th>Volume</th></tr>';
+                data.markets?.filter(m => m.title.toLowerCase().includes('nba') || m.title.toLowerCase().includes('finals') || m.title.toLowerCase().includes('knicks') || m.title.toLowerCase().includes('spurs'))
+                    .slice(0, 8).forEach(m => {
+                        html += `<tr>
+                            <td>${m.title}</td>
+                            <td>${(m.yes_bid || m.last_price || '?') }¢</td>
+                            <td>${(m.no_bid || (100 - (m.last_price||50))) }¢</td>
+                            <td>${(m.volume || 0).toLocaleString()}</td>
+                        </tr>`;
+                    });
+                html += '</table>';
+                container.innerHTML = html || '<p>No active NBA markets found right now.</p>';
+            } catch(e) {
+                container.innerHTML = '<p>Kalshi data unavailable (API may be rate-limited).</p>';
+            }
+        }
+
+        // Simple profile scrape (public ideas)
+        async function fetchProfile() {
+            const div = document.getElementById('profile-activity');
+            try {
+                // Basic fetch of profile page (CORS may limit; fallback to manual)
+                div.innerHTML = `<p>Check your profile directly: <a href="https://kalshi.com/ideas/profiles/lockdownsyndrome" target="_blank">Recent Ideas/Bets</a></p>`;
+            } catch(e) {
+                div.textContent = 'Profile preview unavailable.';
+            }
+        }
+
+        function refreshAll() {
+            fetchNBA();
+            fetchKalshi();
+        }
+
+        // Initial load + auto refresh
+        window.onload = () => {
+            refreshAll();
+            fetchProfile();
+            setInterval(refreshAll, 60000); // every 60 seconds
+        };
+    </script>
+</body>
+</html>
